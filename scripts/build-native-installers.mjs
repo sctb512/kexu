@@ -26,7 +26,7 @@ if(mode==='win'){
   if(!existsSync(source))throw new Error(`未找到应用包：${source}`);
   const stage=mkdtempSync(path.resolve('native/build/installer-'));
   const app=path.join(stage,'课序原生.app');
-  cpSync(source,app,{recursive:true});
+  cpSync(source,app,{recursive:true,verbatimSymlinks:true});
   cpSync('build/icons/kexu.icns',path.join(app,'Contents/Resources/kexu.icns'));
   run('plutil',['-replace','CFBundleIconFile','-string','kexu.icns',path.join(app,'Contents/Info.plist')]);
   run('plutil',['-replace','CFBundleIdentifier','-string','cn.kexu.native',path.join(app,'Contents/Info.plist')]);

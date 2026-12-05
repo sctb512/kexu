@@ -17,7 +17,9 @@
 
 提供同一版本的 Windows x64 `.exe` 安装程序和 macOS Apple Silicon `.dmg`。安装包自带离线求解、Excel 与数据库服务，不需要用户安装 Python、Rust 或 Node.js。
 
-当前为 2.0 RC4 预览版：macOS 安装包完整流程已测；Windows 安装与服务在兼容环境验证，图形功能仍待原生 Windows 主机验收。macOS 临时签名、未公证；Windows 未发行签名。请以各版本发布说明及验收附件为准。
+当前提供预览版本。RC5 修复 Windows 启动和应用内保存时的文件占用问题；RC4 的 Windows 包有已确认的启动问题，请使用 RC5 或后续版本。新版本必须通过两平台原生运行器的最终安装包完整流程后才会发布，结果随版本附带。
+
+Windows 云端运行器使用 Windows Server 2025，不能代替不同 Windows 10/11 实体设备与 Excel/WPS 的人工兼容性验收。macOS 临时签名、未公证；Windows 未发行签名。
 
 ## 代码结构
 

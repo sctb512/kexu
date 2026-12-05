@@ -19,7 +19,7 @@ if (process.platform === 'darwin') {
   mkdirSync(`${contents}/Resources`, { recursive: true });
   cpSync(`native/target/${profile}/kexu-native`, `${contents}/MacOS/kexu-native`);
   cpSync("build/icons/kexu.icns",`${contents}/Resources/kexu.icns`);
-  cpSync(`backend/dist/mac-${process.arch}/kexu-service`, `${contents}/Resources/service`, { recursive: true });
+  cpSync(`backend/dist/mac-${process.arch}/kexu-service`, `${contents}/Resources/service`, { recursive: true, verbatimSymlinks: true });
   writeFileSync(`${contents}/Info.plist`, `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>kexu-native</string><key>CFBundleIdentifier</key><string>cn.kexu.native</string><key>CFBundleIconFile</key><string>kexu.icns</string><key>CFBundleName</key><string>课序原生</string><key>CFBundleVersion</key><string>2.0.0</string><key>CFBundleShortVersionString</key><string>2.0.0</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/><key>LSMinimumSystemVersion</key><string>12.0</string></dict></plist>`);
   run('codesign', ['--force', '--deep', '--sign', '-', bundle]);
   rmSync('native/dist/课序原生.app',{recursive:true,force:true});

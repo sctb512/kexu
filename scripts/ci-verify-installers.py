@@ -27,7 +27,11 @@ if sys.platform == 'darwin':
     mount = Path(tempfile.mkdtemp(prefix='kexu-mount-'))
     try:
         run('hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', str(mount), str(installer))
-        e2e(mount / '课序原生.app/Contents/MacOS/kexu-native', output / 'macOS验收')
+        app=(mount/'课序原生.app').resolve()
+        for file in app.rglob('*'):
+            if file.is_symlink():
+                assert file.exists() and app in file.resolve().parents, 'External or broken bundled dependency: '+str(file)
+        e2e(app / 'Contents/MacOS/kexu-native', output / 'macOS验收')
         report = output / 'macOS验收/验收结果.json'
         result = json.loads(report.read_text(encoding='utf-8'))
         assert result['passed'] and len(result['runs']) == 7

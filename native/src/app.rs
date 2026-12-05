@@ -1020,15 +1020,23 @@ impl Workbench {
             // days; otherwise slower machines can continuously invalidate replies.
             if self.targets_pending(){return;}
             let entries=self.lessons();
-            if let Some(source)=entries.first(){
+            let source_index=self.source.as_ref().and_then(|selected|entries.iter().position(|entry|entry.id==selected.id)).unwrap_or(0);
+            if let Some(source)=entries.get(source_index){
                 let mut chosen=None;
-                for target in entries.iter().skip(1){
+                for target in entries.iter().filter(|target|target.id!=source.id){
                     if let Some(reasons)=self.targets.get(&target.id){if reasons.is_empty(){chosen=Some(target);break;}}
                 }
-                if self.source.is_none(){self.source=Some(source.clone());self.view="all".into();self.refresh_targets();return;}
+                if self.source.is_none(){self.source=Some(source.clone());self.view="all".into();self.day=source.day;self.refresh_targets();return;}
                 if let Some(target)=chosen{
                     self.send("workbench.mutate",json!({"action":"swap","sourceId":source.id,"targetId":target.id,"targetDay":target.day,"targetPeriod":target.period}),ReplyKind::Mutation,true);
-                }else{self.day=(self.day+1)%5;self.refresh_targets();return;}
+                }else{
+                    let next_day=(self.day+1)%5;
+                    if next_day==source.day {
+                        if let Some(next)=entries.get(source_index+1){self.source=Some(next.clone());self.day=next.day;}
+                        else{self.notice="当前方案没有合法的课程互换目标".into();self.write_audit(&script,false);self.automation=None;cx.quit();return;}
+                    }else{self.day=next_day;}
+                    self.refresh_targets();return;
+                }
             }
         }else if op=="templateSave"{
             self.template["name"]=json!("验收学校模板");
