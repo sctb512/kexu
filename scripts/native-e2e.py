@@ -169,7 +169,9 @@ def main():
         book.close()
         report["large"]={"classes":len(large["state"]["data"]["classes"]),"teachers":len(large["state"]["data"]["teachers"]),"lessons":1800,"sheets":353,"events":large["events"]}
     (output / "验收结果.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    # CI may redirect Windows stdout through an ANSI codepage. The saved report
+    # remains UTF-8; keep console output portable after all validations succeed.
+    print(json.dumps(report, ensure_ascii=True, indent=2))
 
 
 if __name__ == "__main__":

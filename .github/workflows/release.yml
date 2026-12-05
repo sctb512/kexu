@@ -16,6 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
   CARGO_INCREMENTAL: '0'
   CARGO_BUILD_JOBS: '3'
 
