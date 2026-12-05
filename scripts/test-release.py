@@ -10,7 +10,7 @@ class ReleaseGates(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(); self.root = Path(self.temp.name)
         (self.root / 'native').mkdir(); self.directory = self.root / 'out'; self.directory.mkdir()
         (self.directory / 'macOS验收').mkdir()
-        self.config = {'label': '2.0 RC4', 'gitTag': 'v2.0.0-rc.4', 'delivery': 'out'}
+        self.config = {'label': '2.0 RC4', 'tag':'2.0-RC4', 'gitTag': 'v2.0.0-rc.4', 'delivery': 'out'}
         (self.root / 'native/release.json').write_text(json.dumps(self.config))
         files = []
         for platform, name in [('windows-x64','课序.exe'), ('macos-arm64','课序.dmg')]:
@@ -26,6 +26,11 @@ class ReleaseGates(unittest.TestCase):
             (self.directory / path).write_text(json.dumps(data))
     def prepare(self, **args): return publish.prepare('owner/kexu', root=self.root, **args)
     def test_pair_passes(self): self.assertEqual(len(self.prepare()[2]['files']), 2)
+    def test_public_asset_names_are_ascii_and_keep_hashes(self):
+        for file in self.prepare()[2]['files']:
+            self.assertTrue(file['file'].isascii())
+            original=next(item for item in self.listing['files'] if item['platform']==file['platform'])
+            self.assertEqual(file['sha256'],original['sha256'])
     def test_missing_platform_is_rejected(self):
         self.listing['files'].pop(); self.write()
         with self.assertRaises(ValueError): self.prepare()

@@ -1,5 +1,5 @@
 """Publish a verified pair of installers; expose the release only after every upload succeeds."""
-import argparse, hashlib, json, re, subprocess, tempfile
+import argparse, hashlib, json, re, shutil, subprocess, tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -38,7 +38,10 @@ def prepare(repo, allow_preview=False, expected_tag=None, root=ROOT):
         proof = mac if item['platform'] == 'macos-arm64' else win
         if not file.is_file() or file.stat().st_size != item['bytes'] or digest(file) != item['sha256'] or proof.get('artifactSha256') != item['sha256']:
             raise ValueError('Installer does not match its acceptance: ' + file.name)
-        assets.append({**item, 'url': f'https://github.com/{repo}/releases/download/{tag}/{quote(file.name, safe="")}'})
+        suffix = 'Windows-x64-Setup.exe' if item['platform'] == 'windows-x64' else 'macOS-AppleSilicon.dmg'
+        public_name = f"Kexu-{config['tag']}-{suffix}"
+        if not public_name.isascii(): raise ValueError('Public release asset names must be ASCII')
+        assets.append({**item, 'file': public_name, 'url': f'https://github.com/{repo}/releases/download/{tag}/{public_name}'})
     return directory, config, {'schemaVersion': 1, 'version': config['label'], 'tag': tag,
         'prerelease': '-' in tag, 'repository': repo, 'files': assets,
         'validation': {'macOS': True, 'windowsInstaller': True, 'windowsHostApplicationE2E': windows_e2e},
@@ -55,7 +58,9 @@ def main():
     if args.dry_run:
         print(json.dumps(manifest, ensure_ascii=False, indent=2)); return
     def gh(*command):
-        return subprocess.run(['gh', *command], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        result = subprocess.run(['gh', *command], cwd=ROOT, capture_output=True, text=True)
+        if result.returncode: raise RuntimeError(result.stderr.strip() or 'GitHub operation failed')
+        return result.stdout
     tag = config['gitTag']
     existing = subprocess.run(['gh', 'release', 'view', tag, '--repo', args.repo], cwd=ROOT, capture_output=True, text=True)
     if existing.returncode == 0: raise SystemExit('Release already exists; use a new version instead of overwriting published installers')
@@ -63,10 +68,10 @@ def main():
         staged = Path(temp)
         (staged / 'release-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         (staged / 'SHA256SUMS').write_text(''.join(f"{f['sha256']}  {f['file']}\n" for f in manifest['files']), encoding='utf-8')
-        (staged / 'macOS验收结果.json').write_text(json.dumps({k: v for k, v in mac.items() if k not in ('output','large')}, ensure_ascii=False, indent=2), encoding='utf-8')
-        (staged / 'Windows安装卸载验收.json').write_text(json.dumps(win, ensure_ascii=False, indent=2), encoding='utf-8')
+        (staged / 'macOS-acceptance.json').write_text(json.dumps({k: v for k, v in mac.items() if k not in ('output','large')}, ensure_ascii=False, indent=2), encoding='utf-8')
+        (staged / 'Windows-acceptance.json').write_text(json.dumps(win, ensure_ascii=False, indent=2), encoding='utf-8')
         root_notes = ROOT / f'docs/releases/{tag}.md'
-        notes = staged / '发布说明.md'
+        notes = staged / 'release-notes.md'
         body = root_notes.read_text(encoding='utf-8') if root_notes.is_file() else f"# 课序 {config['label']}\n\nWindows x64 与 macOS Apple Silicon 完整离线安装包。\n\n预览版本，macOS 临时签名、未公证；Windows 未发行签名。\n\n验收结果、下载信息及 SHA-256 随附件提供。\n"
         if not manifest['validation']['windowsHostApplicationE2E'] and 'Windows 图形功能仍待' not in body:
             body += '\n\nWindows 图形功能仍待真实 Windows 主机验收；当前仅完成兼容环境安装与服务验证。\n'
@@ -76,9 +81,11 @@ def main():
         flags = ['--prerelease'] if manifest['prerelease'] else []
         gh('release', 'create', tag, '--repo', args.repo, '--target', revision, '--draft', *flags,
            '--title', '课序 ' + config['label'], '--notes-file', str(notes))
-        files = [directory / item['file'] for item in manifest['files']] + list(staged.glob('*'))
+        sources = {item['platform']:directory/item['file'] for item in json.loads((directory/'交付清单.json').read_text(encoding='utf-8'))['files']}
+        for item in manifest['files']: shutil.copyfile(sources[item['platform']],staged/item['file'])
+        files = list(staged.glob('*'))
         gh('release', 'upload', tag, '--repo', args.repo, *map(str, files))
-        uploaded = json.loads(gh('api', f'repos/{args.repo}/releases/tags/{tag}'))
+        uploaded = json.loads(gh('release', 'view', tag, '--repo', args.repo, '--json', 'assets'))
         remote = {asset['name']: asset for asset in uploaded['assets']}
         for file in files:
             asset = remote.get(file.name)
