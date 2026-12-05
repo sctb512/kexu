@@ -86,6 +86,38 @@ Function un.onInit
   SetShellVarContext current
 FunctionEnd
 Section "Uninstall"
+  ; Never remove resources while the main application still has its image open.
+  StrCpy $0 0
+  un_wait_application:
+    IfFileExists "$INSTDIR\kexu-native.exe" 0 un_wait_service
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\kexu-native.exe", i 0x40000000, i 3, p 0, i 3, i 0x80, p 0) p.r1'
+    StrCmp $1 -1 un_application_busy
+    System::Call 'kernel32::CloseHandle(p r1)'
+    Goto un_wait_service
+  un_application_busy:
+    IntOp $0 $0 + 1
+    IntCmp $0 20 un_application_blocked
+    Sleep 500
+    Goto un_wait_application
+  un_application_blocked:
+    MessageBox MB_ICONSTOP "请先关闭课序，再重新卸载。学校资料将继续保留。" /SD IDOK
+    SetErrorLevel 1
+    Quit
+  un_wait_service:
+    StrCpy $0 0
+  un_remove_service:
+    RMDir /r "$INSTDIR\service"
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\service") i.r1'
+    StrCmp $1 -1 un_remove_program
+    IntOp $0 $0 + 1
+    IntCmp $0 20 un_service_blocked
+    Sleep 500
+    Goto un_remove_service
+  un_service_blocked:
+    MessageBox MB_ICONSTOP "后台服务仍在结束，卸载尚未完成。请稍后重新卸载；学校资料已保留。" /SD IDOK
+    SetErrorLevel 1
+    Quit
+  un_remove_program:
   Delete "$DESKTOP\课序原生.lnk"
   Delete "$SMPROGRAMS\课序原生\课序原生.lnk"
   Delete "$SMPROGRAMS\课序原生\卸载课序原生.lnk"
@@ -94,7 +126,6 @@ Section "Uninstall"
   Delete "$INSTDIR\kexu.ico"
   Delete "$INSTDIR\使用说明.txt"
   Delete "$INSTDIR\验收状态.txt"
-  RMDir /r "$INSTDIR\service"
   Delete "$INSTDIR\卸载课序原生.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "Software\KexuGPUI"

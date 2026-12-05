@@ -5,7 +5,7 @@ on:
       tag:
         description: Published tag to download and verify on both native platforms
         required: true
-        default: v2.0.0-rc.6
+        default: v2.0.0-rc.7
         type: string
 permissions:
   contents: read

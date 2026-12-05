@@ -73,6 +73,9 @@ elif sys.platform == 'win32':
     marker.write_text('keep school data', encoding='utf-8')
     try:
         run(str(installed / '卸载课序原生.exe'), '/S', '_?=' + str(installed))
+        if (installed/'kexu-native.exe').exists() or (installed/'service').exists():
+            remaining=[str(file.relative_to(installed)) for file in installed.rglob('*')]
+            (output/'Windows卸载残余诊断.json').write_text(json.dumps(remaining,ensure_ascii=False,indent=2),encoding='utf-8')
         assert not (installed / 'kexu-native.exe').exists() and not (installed / 'service').exists()
         assert marker.read_text(encoding='utf-8') == 'keep school data'
     finally:
