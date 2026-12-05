@@ -1,5 +1,6 @@
 import tempfile
 from collections import Counter
+from contextlib import ExitStack
 import unittest
 from pathlib import Path
 
@@ -10,10 +11,10 @@ from service import KexuService
 
 class WorkbenchTest(unittest.TestCase):
     def test_large_demo_keeps_resource_assignments_after_edit(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as cleanup:
             root = Path(folder)
             service = KexuService(str(root / "data.sqlite"), str(root / "templates"))
-            self.addCleanup(service.db.close)
+            cleanup.callback(service.db.close)
             self.assertFalse(service.dispatch("workbench.state", {})["data"]["classes"])
             demo = service.dispatch("workbench.loadDemo", {})
             data = demo["data"]
