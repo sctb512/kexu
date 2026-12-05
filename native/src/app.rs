@@ -210,6 +210,9 @@ impl Workbench {
         }
         self.send("workbench.targets",json!({"source_id":source.id,"cells":cells,"explain":true}),ReplyKind::Targets(self.target_generation),false);
     }
+    fn targets_pending(&self)->bool {
+        self.requests.values().any(|kind|matches!(kind,ReplyKind::Targets(generation) if *generation==self.target_generation))
+    }
     fn keyboard_move(&mut self, dx:isize, dy:isize, window:&mut Window, cx:&mut Context<Self>) {
         if self.step!=2 || self.solver_open || self.busy || !self.overlay.is_empty() {return;}
         let Some(source)=self.source.clone() else{return;};
@@ -807,7 +810,7 @@ impl Workbench {
                         .children(arr(&self.preview["impacts"]).iter().map(|item|div().text_sm().child(text(&item["label"]))))
                         .child(self.button("commit","确认调整",Intent::Commit,true,cx));
                 }else{inspector=inspector.child(div().text_sm().text_color(rgb(0x8c451a)).child(arr(&self.preview["reasons"]).iter().map(text).collect::<Vec<_>>().join("；")));}
-            }else{inspector=inspector.child(div().text_sm().text_color(rgb(MUTED)).child("浅青色为可换目标。可切换年级、班级或教师，点其他课程查看原因。"));}
+            }else{inspector=inspector.child(div().text_sm().text_color(rgb(MUTED)).child(if self.targets_pending(){"正在检查可换位置…"}else{"浅青色为可换目标。可切换年级、班级或教师，点其他课程查看原因。"}));}
             layout=layout.child(inspector);
         }
         page.child(layout).into_any_element()
@@ -1013,6 +1016,9 @@ impl Workbench {
         }else if op=="undo"||op=="redo"{
             self.send("workbench.mutate",json!({"action":op}),ReplyKind::Mutation,true);
         }else if op=="swap"{
+            // Wait for this generation's asynchronous validation before changing
+            // days; otherwise slower machines can continuously invalidate replies.
+            if self.targets_pending(){return;}
             let entries=self.lessons();
             if let Some(source)=entries.first(){
                 let mut chosen=None;
