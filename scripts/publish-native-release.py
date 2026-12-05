@@ -65,10 +65,13 @@ def main():
         (staged / 'SHA256SUMS').write_text(''.join(f"{f['sha256']}  {f['file']}\n" for f in manifest['files']), encoding='utf-8')
         (staged / 'macOS验收结果.json').write_text(json.dumps({k: v for k, v in mac.items() if k not in ('output','large')}, ensure_ascii=False, indent=2), encoding='utf-8')
         (staged / 'Windows安装卸载验收.json').write_text(json.dumps(win, ensure_ascii=False, indent=2), encoding='utf-8')
-        notes = root_notes = ROOT / f'docs/releases/{tag}.md'
-        if not root_notes.is_file():
-            notes = staged / '发布说明.md'
-            notes.write_text(f"# 课序 {config['label']}\n\nWindows x64 与 macOS Apple Silicon 完整离线安装包。\n\n预览版本，macOS 临时签名、未公证；Windows 未发行签名。\n\n验收结果、下载信息及 SHA-256 随附件提供。\n", encoding='utf-8')
+        root_notes = ROOT / f'docs/releases/{tag}.md'
+        notes = staged / '发布说明.md'
+        body = root_notes.read_text(encoding='utf-8') if root_notes.is_file() else f"# 课序 {config['label']}\n\nWindows x64 与 macOS Apple Silicon 完整离线安装包。\n\n预览版本，macOS 临时签名、未公证；Windows 未发行签名。\n\n验收结果、下载信息及 SHA-256 随附件提供。\n"
+        if not manifest['validation']['windowsHostApplicationE2E'] and 'Windows 图形功能仍待' not in body:
+            body += '\n\nWindows 图形功能仍待真实 Windows 主机验收；当前仅完成兼容环境安装与服务验证。\n'
+        body += '\n\n<!-- kexu-validation:' + json.dumps(manifest['validation']) + ' -->\n'
+        notes.write_text(body, encoding='utf-8')
         revision = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
         flags = ['--prerelease'] if manifest['prerelease'] else []
         gh('release', 'create', tag, '--repo', args.repo, '--target', revision, '--draft', *flags,
