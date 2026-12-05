@@ -9,6 +9,7 @@ import uuid
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, time as datetime_time
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -249,7 +250,16 @@ class ExcelService:
 
     def validate_import(self, file_path: str) -> dict[str, Any]:
         path = Path(file_path)
-        wb = load_workbook(path, data_only=False, read_only=True)
+        self.pending_import = None
+        # Read-only worksheet iterators may retain ZIP streams after a partial
+        # scan. Decouple them from the source file so Windows can replace/remove it.
+        wb = load_workbook(BytesIO(path.read_bytes()), data_only=False, read_only=True)
+        try:
+            return self._validate_import_workbook(path, wb)
+        finally:
+            wb.close()
+
+    def _validate_import_workbook(self, path: Path, wb) -> dict[str, Any]:
         required = ["学期设置", "课程与任课"]
         rows: list[dict[str, Any]] = []
         for sheet in required:

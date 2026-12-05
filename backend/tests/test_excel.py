@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 import sys
 
@@ -12,6 +13,25 @@ from excel_service import ExcelService
 
 
 class ExcelTests(unittest.TestCase):
+    def test_import_releases_workbook_on_success_invalid_format_and_parser_failure(self):
+        path = Path(self.temp.name) / '源文件.xlsx'
+        self.excel.create_import_template(str(path))
+        captured=[]
+        def capture(*args,**kwargs):
+            book=load_workbook(*args,**kwargs);captured.append(book);return book
+        with patch('excel_service.load_workbook',side_effect=capture):
+            self.excel.validate_import(str(path))
+            self.assertIsNone(captured[-1]._archive.fp)
+            with patch.object(self.excel,'_validate_import_workbook',side_effect=ValueError('parser failure')):
+                with self.assertRaisesRegex(ValueError,'parser failure'): self.excel.validate_import(str(path))
+            self.assertIsNone(captured[-1]._archive.fp)
+            self.assertIsNone(self.excel.pending_import)
+            invalid=Workbook();invalid.save(path);invalid.close()
+            result=self.excel.validate_import(str(path))
+            self.assertTrue(any(item['status']=='error' for item in result['rows']))
+            self.assertIsNone(captured[-1]._archive.fp)
+            path.rename(path.with_name('可替换.xlsx'))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)

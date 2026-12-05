@@ -7,6 +7,7 @@ import os
 import tempfile
 from collections import Counter, defaultdict
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -64,7 +65,7 @@ class Workbench:
         }
 
     def draft(self, path, source_cells=None):
-        workbook = load_workbook(path, read_only=True, data_only=False)
+        workbook = load_workbook(BytesIO(Path(path).read_bytes()), read_only=True, data_only=False)
         try:
             editor = {"fileName": Path(path).name, "tables": {}}
             tables = editor["tables"]
@@ -182,6 +183,7 @@ class Workbench:
         with tempfile.TemporaryDirectory(prefix="kexu-edit-") as folder:
             path = Path(folder) / "排课数据.xlsx"
             wb.save(path)
+            wb.close()
             result = self.excel.validate_import(str(path))
         for row in result["rows"]:
             coords = None

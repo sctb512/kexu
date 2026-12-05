@@ -81,6 +81,7 @@ jobs:
           python -m venv backend/.venv
           if [[ "$RUNNER_OS" == Windows ]]; then py=backend/.venv/Scripts/python; else py=backend/.venv/bin/python; fi
           "$py" -m pip install -r backend/requirements-ci.txt
+          "$py" -m unittest discover backend/tests
       - name: Test and compile native UI
         run: |
           cargo test --manifest-path native/Cargo.toml --locked --release
