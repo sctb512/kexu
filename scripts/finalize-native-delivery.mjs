@@ -13,6 +13,6 @@ const files=[['windows-x64',`课序-${release.tag}-Windows-x64-Setup.exe`],['mac
  if(proof.artifactSha256!==sha256)throw new Error(`验收记录与安装文件不一致：${name}`);
  return {platform,file:name,bytes:statSync(file).size,sha256};
 });
-const sources=['native/build.rs','build/icons/kexu.ico','build/icons/kexu.icns','native/src/main.rs','native/src/app.rs','native/src/model.rs','native/src/bridge.rs','backend/workbench.py','backend/service.py','backend/database.py','backend/excel_service.py','backend/scheduler.py','backend/solver_job.py'].map(file=>({file,sha256:createHash('sha256').update(readFileSync(file)).digest('hex')}));
+const sources=['native/build.rs','native/windows.manifest','build/icons/kexu.ico','build/icons/kexu.icns','native/src/main.rs','native/src/app.rs','native/src/model.rs','native/src/bridge.rs','backend/workbench.py','backend/service.py','backend/database.py','backend/excel_service.py','backend/scheduler.py','backend/solver_job.py'].map(file=>({file,sha256:createHash('sha256').update(readFileSync(file)).digest('hex')}));
 writeFileSync(path.join(directory,'交付清单.json'),JSON.stringify({version:release.label,files,sources,validation:{macOS:checks.mac.passed,windowsInstaller:checks.windows.installPassed,windowsHostApplicationE2E:checks.windows.windowsHostApplicationE2E??false},signing:{macOS:'adhoc, not notarized',windows:'unsigned'}},null,2)+'\n');
 console.log(`双平台交付检查通过：${directory}`);

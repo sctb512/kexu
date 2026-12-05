@@ -1,9 +1,9 @@
 {
-  "label": "2.0 RC4",
-  "gitTag": "v2.0.0-rc.4",
-  "tag": "2.0-RC4",
-  "fileVersion": "2.0.0.4",
-  "bundleVersion": "2.0.4",
-  "macSource": "native/dist/课序-RC4.app",
-  "delivery": "outputs/课序-2.0-RC4-双平台交付"
+  "label": "2.0 RC5",
+  "gitTag": "v2.0.0-rc.5",
+  "tag": "2.0-RC5",
+  "fileVersion": "2.0.0.5",
+  "bundleVersion": "2.0.5",
+  "macSource": "native/dist/课序-RC5.app",
+  "delivery": "outputs/课序-2.0-RC5-双平台交付"
 }

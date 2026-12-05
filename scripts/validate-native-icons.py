@@ -20,7 +20,17 @@ if a.windows:
     assert count>0 and 3 in types
     ids={entry.id for entry in types[3].directory.entries}
     assert all(struct.unpack_from('<H',content,6+i*14+12)[0] in ids for i in range(count))
-    report['windows']={'passed':True,'groupIconId':1,'images':count}
+    assert 24 in types,'主程序缺少 Windows 应用清单，无法加载 TaskDialogIndirect'
+    manifests=types[24].directory.entries
+    manifest=next((entry for entry in manifests if entry.id==1),None)
+    assert manifest is not None,'Windows 主程序应用清单必须使用编号1'
+    raw=manifest.directory.entries[0].data.struct
+    import xml.etree.ElementTree as ET
+    xml=ET.fromstring(pe.get_data(raw.OffsetToData,raw.Size).rstrip(b'\0'))
+    identity=xml.find('.//{urn:schemas-microsoft-com:asm.v1}dependentAssembly/{urn:schemas-microsoft-com:asm.v1}assemblyIdentity')
+    assert identity is not None and identity.get('name')=='Microsoft.Windows.Common-Controls' and identity.get('version')=='6.0.0.0','未声明 Common Controls v6'
+    assert xml.find('.//{http://schemas.microsoft.com/SMI/2016/WindowsSettings}dpiAwareness').text=='PerMonitorV2'
+    report['windows']={'passed':True,'groupIconId':1,'images':count,'commonControlsV6':True,'dpiAwareness':'PerMonitorV2'}
     pe.close()
 if a.mac:
     info=plistlib.loads((a.mac/'Contents/Info.plist').read_bytes())
