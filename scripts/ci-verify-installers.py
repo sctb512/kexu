@@ -60,6 +60,7 @@ elif sys.platform == 'win32':
     reply = next(json.loads(line) for line in service.stdout.splitlines() if line.startswith('{'))
     assert reply['result']['data']['classes'] == []
     report['installedServicePassed'] = True
+    run(sys.executable,'scripts/windows-loader-diagnostics.py','--binary',str(installed/'kexu-native.exe'),'--output',str(output/'Windows功能验收/加载诊断.json'))
     e2e(installed / 'kexu-native.exe', output / 'Windows功能验收')
     report['windowsHostApplicationE2E'] = True
     data = Path(os.environ['LOCALAPPDATA']) / '课序GPUI'

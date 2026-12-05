@@ -59,7 +59,10 @@ def main():
             try:
                 while time.monotonic() - started < 190 and not result.exists():
                     if process.poll() is not None:
-                        raise AssertionError(f"原生窗口提前退出，请查看 {log_path}")
+                        code=process.returncode
+                        diagnostic={'exitCode':code,'hex':hex(code & 0xffffffff),'log':str(log_path)}
+                        (output / f'{name}-启动诊断.json').write_text(json.dumps(diagnostic,ensure_ascii=False,indent=2),encoding='utf-8')
+                        raise AssertionError(f"原生窗口提前退出（{code}, {hex(code & 0xffffffff)}），请查看 {log_path}")
                     time.sleep(.2)
                 if not result.exists():
                     raise AssertionError(f"原生端到端验证超时，请查看 {log_path}")
