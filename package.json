@@ -1,0 +1,144 @@
+{
+  "name": "kexu-timetable",
+  "version": "1.6.3",
+  "private": true,
+  "description": "课序 - 通用学校离线排课软件",
+  "author": "课序项目组",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on tcp:5173 && electron .\"",
+    "dev:web": "vite --host 127.0.0.1",
+    "prototype:dev": "node node_modules/vite/bin/vite.js --config vite.prototype.config.ts --host 127.0.0.1",
+    "native:check": "node scripts/native.mjs check",
+    "native:dev": "node scripts/native.mjs run",
+    "native:e2e": "backend/.venv/bin/python scripts/native-e2e.py",
+    "workbench": "npm run prototype:build && node node_modules/electron/cli.js . --workbench",
+    "workbench:demo": "npm run prototype:build && node node_modules/electron/cli.js . --workbench-demo",
+    "prototype:build": "node node_modules/vite/bin/vite.js build --config vite.prototype.config.ts",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:backend": "backend/.venv/bin/python -m unittest discover backend/tests",
+    "acceptance": "backend/.venv/bin/python backend/acceptance_flow.py",
+    "dist": "npm run release:mac",
+    "dist:mac": "node scripts/build-installer.mjs mac",
+    "dist:win": "node scripts/build-installer.mjs win",
+    "release:mac": "npm run backend:bundle && npm run dist:mac",
+    "release:win": "npm run backend:bundle && npm run dist:win",
+    "dist:signed": "npm run release:mac",
+    "backend:install": "python3 -m venv backend/.venv && backend/.venv/bin/python -m pip install -r backend/requirements.txt",
+    "backend:bundle": "node scripts/build-backend.mjs",
+    "native:demo": "node scripts/native.mjs run -- --demo",
+    "native:test": "node scripts/native.mjs test",
+    "native:build": "node scripts/native.mjs build",
+    "native:package": "node scripts/package-native.mjs",
+    "native:installer:mac": "node scripts/build-native-installers.mjs mac",
+    "native:installer:win": "node scripts/build-native-installers.mjs win"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "^5.2.7",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "cn.kexu.timetable",
+    "productName": "课序",
+    "copyright": "Copyright © 2026 课序项目组",
+    "afterPack": "scripts/after-pack.cjs",
+    "asar": true,
+    "files": [
+      "web-dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education",
+      "icon": "build/icons/kexu.icns",
+      "artifactName": "${productName}-${version}-macOS-${arch}.${ext}",
+      "minimumSystemVersion": "12.0",
+      "hardenedRuntime": true,
+      "extraResources": [
+        {
+          "from": "backend/dist/${os}-${arch}/kexu-service",
+          "to": "service"
+        }
+      ]
+    },
+    "dmg": {
+      "title": "${productName} ${version}",
+      "icon": "build/icons/kexu.icns",
+      "iconSize": 112,
+      "backgroundColor": "#f4f8fd",
+      "contents": [
+        {
+          "x": 145,
+          "y": 220,
+          "type": "file"
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icons/kexu.ico",
+      "artifactName": "${productName}-${version}-Windows-${arch}-安装程序.${ext}",
+      "executableName": "课序",
+      "requestedExecutionLevel": "asInvoker",
+      "extraResources": [
+        {
+          "from": "backend/dist/${os}-${arch}/kexu-service",
+          "to": "service"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "课序",
+      "installerIcon": "build/icons/kexu.ico",
+      "uninstallerIcon": "build/icons/kexu.ico",
+      "installerHeaderIcon": "build/icons/kexu.ico",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://updates.invalid/kexu"
+      }
+    ]
+  }
+}

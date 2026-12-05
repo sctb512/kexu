@@ -1,0 +1,43 @@
+name: Legacy Electron installers (manual only)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - shell: powershell
+        run: ./scripts/build-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kexu-windows-x64
+          path: dist/*Windows*x64*.exe
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 -m venv backend/.venv
+      - run: backend/.venv/bin/python -m pip install -r backend/requirements.txt
+      - run: npm ci
+      - run: npm run release:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kexu-macos
+          path: dist/*macOS*.dmg

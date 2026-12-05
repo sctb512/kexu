@@ -1,0 +1,38 @@
+# 仓库与发布流程
+
+- 应用源码：<https://github.com/sctb512/kexu>
+- 官网源码：<https://github.com/sctb512/kexu-site>
+- 官网：<https://sctb512.github.io/kexu-site/>
+
+## 日常开发
+
+向应用仓库 main 或 PR 推送会运行后端回归和发布门禁测试，随后在 macOS Apple Silicon、Windows x64 原生运行器编译、打包、安装并回放完整业务流程。两平台产物和诊断始终分别保存为 Actions artifacts。未通过不会自动发布，不能用旧平台文件替代。
+
+官网为独立静态仓库，main 推送后校验页面、资源、下载逻辑并部署 GitHub Pages。官网无需跨仓库写入密钥，会从应用仓库公共 Releases API 查找同时具有两平台安装包、发布清单、校验值和验收附件的版本。优先正式版，无正式版时提供预览版。网络受限时保留站点构建时校验过的版本链接；不将单平台或上传未完成的版本作为最新版本。
+
+## 发布新版本
+
+1. 修改 `native/release.json` 的 label、tag、gitTag、fileVersion、bundleVersion、macSource、delivery，确保同一版本。
+2. 在 `docs/releases/<gitTag>.md` 编写版本说明。提交到 main，等待双平台检查通过。
+3. 创建并推送 `gitTag` 指定的标签，如 `v2.0.0-rc.5`。预览标签带连字符，正式标签如 `v2.0.0`。
+4. `release.yml` 在各自原生主机重新构建、验收最终安装程序，汇总验收、核对 SHA-256，再创建草稿、上传完整附件、核对附件大小并公开。Windows 原生功能流程失败时不发布。
+5. 访问官网检查两平台版本一致并下载。发布不需要修改官网源码或手动上传云盘。
+
+## 本地已验收安装包发布
+
+先运行 `node scripts/finalize-native-delivery.mjs`，再运行：
+
+```sh
+python3 scripts/publish-native-release.py --repo sctb512/kexu --dry-run
+python3 scripts/publish-native-release.py --repo sctb512/kexu
+```
+
+默认同样要求原生 Windows 功能验收。仅明确注明平台限制的预览版可手动使用 `--allow-preview`；正式版不能使用此例外。首次 RC4 沿用此前已交付安装包，Windows 原生功能尚待验证，该限制同时写入版本说明与机器可读发布清单。后续自动化不使用此例外。
+
+上传途中失败时版本保持草稿，不会被官网选中。脚本不会覆盖已发布版本；排查后应检查草稿状态，清理未公开草稿或使用新版本，避免替换用户已下载的安装包。
+
+## 签名与权限
+
+目前 macOS 为临时签名、未公证，Windows 未发行签名。未来正式发行需接入开发者证书和公证；不能把构建通过写成签名通过。
+
+Actions 发布使用该仓库短期 GITHUB_TOKEN 的 contents:write 权限；网站部署仅申请 pages:write 和 id-token:write。站点通过公共只读 API 发现新版本，因此无需配置长期跨仓库 Token。

@@ -1,0 +1,87 @@
+"""Publish a verified pair of installers; expose the release only after every upload succeeds."""
+import argparse, hashlib, json, re, subprocess, tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def digest(file):
+    with file.open('rb') as stream: return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+def prepare(repo, allow_preview=False, expected_tag=None, root=ROOT):
+    config = json.loads((root / 'native/release.json').read_text(encoding='utf-8'))
+    tag = config['gitTag']
+    if not re.fullmatch(r'v\d+\.\d+\.\d+(?:-[\w.]+)?', tag):
+        raise ValueError('gitTag must be a version tag')
+    if expected_tag and expected_tag != tag:
+        raise ValueError('Git tag and native/release.json do not match')
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', repo): raise ValueError('Invalid repository')
+    directory = root / config['delivery']
+    listing = json.loads((directory / '交付清单.json').read_text(encoding='utf-8'))
+    if listing['version'] != config['label']: raise ValueError('Stale release manifest')
+    files = listing['files']
+    if len(files) != 2 or {f['platform'] for f in files} != {'windows-x64', 'macos-arm64'}:
+        raise ValueError('Both native platforms are required')
+    mac = json.loads((directory / 'macOS验收/验收结果.json').read_text(encoding='utf-8'))
+    win = json.loads((directory / 'Windows安装卸载验收.json').read_text(encoding='utf-8'))
+    if not mac.get('passed') or not all(win.get(k) for k in ('installPassed','uninstallPassed','installedServicePassed','installedIconPassed','schoolDataPreserved')):
+        raise ValueError('Installer acceptance is incomplete')
+    windows_e2e = win.get('windowsHostApplicationE2E') is True
+    if not windows_e2e and not (allow_preview and '-' in tag):
+        raise ValueError('Native Windows application acceptance is required; only an explicit preview may state this limitation')
+    for source in listing.get('sources', []):
+        if digest(root / source['file']) != source['sha256']: raise ValueError('Source changed after acceptance: ' + source['file'])
+    assets = []
+    for item in files:
+        file = directory / item['file']
+        if file.parent != directory or file.name != item['file']: raise ValueError('Invalid asset path')
+        proof = mac if item['platform'] == 'macos-arm64' else win
+        if not file.is_file() or file.stat().st_size != item['bytes'] or digest(file) != item['sha256'] or proof.get('artifactSha256') != item['sha256']:
+            raise ValueError('Installer does not match its acceptance: ' + file.name)
+        assets.append({**item, 'url': f'https://github.com/{repo}/releases/download/{tag}/{quote(file.name, safe="")}'})
+    return directory, config, {'schemaVersion': 1, 'version': config['label'], 'tag': tag,
+        'prerelease': '-' in tag, 'repository': repo, 'files': assets,
+        'validation': {'macOS': True, 'windowsInstaller': True, 'windowsHostApplicationE2E': windows_e2e},
+        'signing': listing['signing']}, mac, win
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--repo', default='sctb512/kexu')
+    parser.add_argument('--expected-tag')
+    parser.add_argument('--allow-preview', action='store_true', help='Explicitly publish a preview with Windows-host limitations')
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args()
+    directory, config, manifest, mac, win = prepare(args.repo, args.allow_preview, args.expected_tag)
+    if args.dry_run:
+        print(json.dumps(manifest, ensure_ascii=False, indent=2)); return
+    def gh(*command):
+        return subprocess.run(['gh', *command], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    tag = config['gitTag']
+    existing = subprocess.run(['gh', 'release', 'view', tag, '--repo', args.repo], cwd=ROOT, capture_output=True, text=True)
+    if existing.returncode == 0: raise SystemExit('Release already exists; use a new version instead of overwriting published installers')
+    with tempfile.TemporaryDirectory(prefix='kexu-release-') as temp:
+        staged = Path(temp)
+        (staged / 'release-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        (staged / 'SHA256SUMS').write_text(''.join(f"{f['sha256']}  {f['file']}\n" for f in manifest['files']), encoding='utf-8')
+        (staged / 'macOS验收结果.json').write_text(json.dumps({k: v for k, v in mac.items() if k not in ('output','large')}, ensure_ascii=False, indent=2), encoding='utf-8')
+        (staged / 'Windows安装卸载验收.json').write_text(json.dumps(win, ensure_ascii=False, indent=2), encoding='utf-8')
+        notes = root_notes = ROOT / f'docs/releases/{tag}.md'
+        if not root_notes.is_file():
+            notes = staged / '发布说明.md'
+            notes.write_text(f"# 课序 {config['label']}\n\nWindows x64 与 macOS Apple Silicon 完整离线安装包。\n\n预览版本，macOS 临时签名、未公证；Windows 未发行签名。\n\n验收结果、下载信息及 SHA-256 随附件提供。\n", encoding='utf-8')
+        revision = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        flags = ['--prerelease'] if manifest['prerelease'] else []
+        gh('release', 'create', tag, '--repo', args.repo, '--target', revision, '--draft', *flags,
+           '--title', '课序 ' + config['label'], '--notes-file', str(notes))
+        files = [directory / item['file'] for item in manifest['files']] + list(staged.glob('*'))
+        gh('release', 'upload', tag, '--repo', args.repo, *map(str, files))
+        uploaded = json.loads(gh('api', f'repos/{args.repo}/releases/tags/{tag}'))
+        remote = {asset['name']: asset for asset in uploaded['assets']}
+        for file in files:
+            asset = remote.get(file.name)
+            if not asset or asset['state'] != 'uploaded' or asset['size'] != file.stat().st_size:
+                raise ValueError('Remote asset incomplete; release remains a draft: ' + file.name)
+        gh('release', 'edit', tag, '--repo', args.repo, '--draft=false', '--latest=' + ('false' if manifest['prerelease'] else 'true'))
+    print(f'https://github.com/{args.repo}/releases/tag/{tag}')
+
+if __name__ == '__main__': main()
