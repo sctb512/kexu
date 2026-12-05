@@ -6,6 +6,9 @@ Unicode true
 !ifndef PAYLOAD
   !error "PAYLOAD is required"
 !endif
+!ifndef PAYLOAD_GLOB
+  !define PAYLOAD_GLOB "${PAYLOAD}/*"
+!endif
 !ifndef OUTPUT
   !error "OUTPUT is required"
 !endif
@@ -61,7 +64,7 @@ Function .onInit
 FunctionEnd
 Section "课序原生"
   SetOutPath "$INSTDIR"
-  File /r "${PAYLOAD}/*"
+  File /r "${PAYLOAD_GLOB}"
   File /oname=kexu.ico "${APPICON}"
   WriteUninstaller "$INSTDIR\卸载课序原生.exe"
   CreateDirectory "$SMPROGRAMS\课序原生"

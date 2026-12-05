@@ -1,5 +1,5 @@
 """Publish a verified pair of installers; expose the release only after every upload succeeds."""
-import argparse, hashlib, json, re, shutil, subprocess, tempfile
+import argparse, hashlib, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -82,7 +82,9 @@ def main():
         gh('release', 'create', tag, '--repo', args.repo, '--target', revision, '--draft', *flags,
            '--title', '课序 ' + config['label'], '--notes-file', str(notes))
         sources = {item['platform']:directory/item['file'] for item in json.loads((directory/'交付清单.json').read_text(encoding='utf-8'))['files']}
-        for item in manifest['files']: shutil.copyfile(sources[item['platform']],staged/item['file'])
+        for item in manifest['files']:
+            shutil.copyfile(sources[item['platform']],staged/item['file'])
+            if digest(staged/item['file']) != item['sha256']: raise ValueError('Installer changed while staging')
         files = list(staged.glob('*'))
         gh('release', 'upload', tag, '--repo', args.repo, *map(str, files))
         uploaded = json.loads(gh('release', 'view', tag, '--repo', args.repo, '--json', 'assets'))
@@ -91,7 +93,10 @@ def main():
             asset = remote.get(file.name)
             if not asset or asset['state'] != 'uploaded' or asset['size'] != file.stat().st_size:
                 raise ValueError('Remote asset incomplete; release remains a draft: ' + file.name)
+            if asset.get('digest') and asset['digest'] != 'sha256:' + digest(file):
+                raise ValueError('Remote asset digest mismatch; release remains a draft: ' + file.name)
         gh('release', 'edit', tag, '--repo', args.repo, '--draft=false', '--latest=' + ('false' if manifest['prerelease'] else 'true'))
+    subprocess.run([sys.executable,str(ROOT/'scripts/check-public-release.py'),'--repo',args.repo,'--tag',tag],check=True)
     print(f'https://github.com/{args.repo}/releases/tag/{tag}')
 
 if __name__ == '__main__': main()

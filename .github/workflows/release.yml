@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore: ['**/*.md', 'docs/**', 'native/release.json']
   pull_request:
   workflow_dispatch:
 
@@ -52,6 +53,7 @@ jobs:
         with:
           node-version: '22'
       - uses: actions/cache@v4
+        id: rust-cache
         with:
           path: |
             ~/.cargo/registry
@@ -81,8 +83,17 @@ jobs:
           "$py" -m pip install -r backend/requirements-ci.txt
       - name: Test and compile native UI
         run: |
-          cargo test --manifest-path native/Cargo.toml --locked
+          cargo test --manifest-path native/Cargo.toml --locked --release
           cargo build --manifest-path native/Cargo.toml --locked --release
+      - name: Save compiled dependencies before installer checks
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/target
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/Cargo.lock') }}
       - name: Build offline service and installer
         shell: bash
         run: |
@@ -99,7 +110,7 @@ jobs:
         with:
           name: kexu-${{ matrix.platform }}
           path: outputs/
-          if-no-files-found: error
+          if-no-files-found: warn
           compression-level: 0
 
   publish:

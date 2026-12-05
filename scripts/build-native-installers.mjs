@@ -19,7 +19,7 @@ if(mode==='win'){
   const service=path.resolve('native/dist/windows/service/kexu-service.exe');
   if(!existsSync(binary)||!existsSync(service))throw new Error('请先生成 Windows 原生程序与离线服务。');
   run(process.platform==='win32'?'backend/.venv/Scripts/python.exe':'backend/.venv/bin/python',['scripts/validate-native-icons.py','--windows',binary]);
-  run(compiler,['-V3',`-DVERSION_LABEL=${release.label}`,`-DVERSION_NUM=${release.fileVersion}`,`-DPAYLOAD=${path.dirname(binary)}`,`-DOUTPUT=${path.join(output,`课序-${release.tag}-Windows-x64-Setup.exe`)}`,`-DAPPICON=${path.resolve('build/icons/kexu.ico')}`,path.resolve('native/installer/windows.nsi')],{NSISDIR:nsis});
+  run(compiler,['-V3','-INPUTCHARSET','UTF8',...(process.platform==='win32'?['-OUTPUTCHARSET','UTF8']:[]),`-DVERSION_LABEL=${release.label}`,`-DVERSION_NUM=${release.fileVersion}`,`-DPAYLOAD=${path.dirname(binary)}`,`-DPAYLOAD_GLOB=${path.join(path.dirname(binary),'*')}`,`-DOUTPUT=${path.join(output,`课序-${release.tag}-Windows-x64-Setup.exe`)}`,`-DAPPICON=${path.resolve('build/icons/kexu.ico')}`,path.resolve('native/installer/windows.nsi')],{NSISDIR:nsis});
 }else if(mode==='mac'){
   if(process.platform!=='darwin')throw new Error('macOS 安装镜像需要在 macOS 上生成。');
   const source=process.argv[3] || release.macSource;
