@@ -35,6 +35,8 @@ python3 scripts/publish-native-release.py --repo sctb512/kexu
 
 ## 签名与权限
 
+发布后还可以在 Actions 运行 `Verify published Kexu installers` 并填写已发布标签。该流程下载公开安装包、核对发布清单 SHA-256，在两平台原生运行器直接安装并执行完整业务流程；不重新构建程序，便于单独复核用户实际下载的文件。
+
 目前 macOS 为临时签名、未公证，Windows 未发行签名。未来正式发行需接入开发者证书和公证；不能把构建通过写成签名通过。
 
 Actions 发布使用该仓库短期 GITHUB_TOKEN 的 contents:write 权限；网站部署仅申请 pages:write 和 id-token:write。站点通过公共只读 API 发现新版本，因此无需配置长期跨仓库 Token。

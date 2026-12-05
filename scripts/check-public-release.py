@@ -1,5 +1,5 @@
 """Verify the public, anonymous download path and every installer byte against SHA-256."""
-import argparse, concurrent.futures, hashlib, json, re, subprocess, tempfile, time
+import argparse, hashlib, json, re, subprocess, tempfile, time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -31,7 +31,8 @@ def main():
     def verify(file):
         with tempfile.TemporaryDirectory(prefix='kexu-public-download-') as folder:
             target=Path(folder)/file['file']
-            subprocess.run(['curl','--fail','--location','--retry','2','--connect-timeout','20',
+            print('Checking anonymous download: '+file['file'],flush=True)
+            subprocess.run(['curl','--http1.1','--fail','--location','--retry','2','--retry-all-errors','--connect-timeout','20',
                             '--max-time','600','--speed-time','60','--speed-limit','1024','--silent','--show-error',
                             '--output',str(target),file['url']],check=True)
             size=target.stat().st_size
@@ -39,7 +40,7 @@ def main():
             assert size==file['bytes'] and digest==file['sha256'],file['file']
             print('Verified public installer: '+file['file'],flush=True)
             return {'file':file['file'],'bytes':size,'sha256':digest,'passed':True}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool: results=list(pool.map(verify,files))
+    results=[verify(file) for file in files]
     report={'repository':args.repo,'tag':args.tag,'anonymousDownload':True,'files':results,'passed':True}
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')

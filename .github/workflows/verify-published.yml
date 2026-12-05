@@ -1,0 +1,56 @@
+name: Verify published Kexu installers
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published tag to download and verify on both native platforms
+        required: true
+        default: v2.0.0-rc.4
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos-arm64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare verification dependencies
+        shell: bash
+        run: |
+          python -m venv backend/.venv
+          if [[ "$RUNNER_OS" == Windows ]]; then py=backend/.venv/Scripts/python; else py=backend/.venv/bin/python; fi
+          "$py" -m pip install -r backend/requirements-ci.txt
+      - name: Download public release without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          mkdir -p outputs/published
+          gh release download "$VERIFY_TAG" --repo "$GITHUB_REPOSITORY" --dir outputs/published
+      - name: Install and verify downloaded application
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then py=backend/.venv/Scripts/python; else py=backend/.venv/bin/python; fi
+          "$py" scripts/ci-verify-installers.py --published-manifest outputs/published/release-manifest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published-${{ matrix.platform }}
+          path: |
+            outputs/published/macOS验收/
+            outputs/published/Windows功能验收/
+            outputs/published/Windows安装卸载验收.json
+          if-no-files-found: warn
