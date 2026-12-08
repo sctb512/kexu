@@ -34,6 +34,7 @@ if sys.platform == 'darwin':
         for file in app.rglob('*'):
             if file.is_symlink():
                 assert file.exists() and app in file.resolve().parents, 'External or broken bundled dependency: '+str(file)
+        deployment=json.loads(subprocess.check_output([sys.executable,'scripts/mac-deployment.py',str(app)],text=True))
         binary=app/'Contents/MacOS/kexu-native'
         architectures=subprocess.check_output(['lipo','-archs',str(binary)],text=True).split()
         assert set(architectures)==({'arm64','x86_64'} if spec['arch']=='universal' else {'arm64' if spec['arch']=='arm64' else 'x86_64'})
@@ -42,7 +43,7 @@ if sys.platform == 'darwin':
         report = output / (spec['id']+'-'+verify_arch+'-flows')/'验收结果.json'
         result = json.loads(report.read_text(encoding='utf-8'))
         assert result['passed'] and len(result['runs']) == 7
-        result.update(artifactSha256=digest(installer),architecture=verify_arch,binaryArchitectures=architectures,environment='Native macOS GitHub-hosted runner')
+        result.update(deployment=deployment,artifactSha256=digest(installer),architecture=verify_arch,binaryArchitectures=architectures,environment='Native macOS GitHub-hosted runner')
         report.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
         proof=output/(spec['id']+'-'+verify_arch+'-acceptance.json' if spec['arch']=='universal' else spec['proof'])
         proof.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

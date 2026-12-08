@@ -105,6 +105,13 @@ jobs:
           python -m venv backend/.venv
           if [[ "$RUNNER_OS" == Windows ]]; then py=backend/.venv/Scripts/python; else py=backend/.venv/bin/python; fi
           "$py" -m pip install -r backend/requirements-ci.txt
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            numpy_arch=${{ matrix.serviceArch }}
+            if [[ "$numpy_arch" == x64 ]]; then numpy_arch=x86_64; fi
+            numpy_version=$("$py" -c 'import numpy; print(numpy.__version__)')
+            "$py" -m pip download "numpy==$numpy_version" --platform "macosx_12_0_$numpy_arch" --only-binary=:all: --no-deps --dest backend/compatible-wheels
+            "$py" -m pip install --force-reinstall --no-deps backend/compatible-wheels/numpy-*.whl
+          fi
           "$py" -m unittest discover backend/tests
       - name: Test and compile native UI
         run: |

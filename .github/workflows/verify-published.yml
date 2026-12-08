@@ -5,7 +5,7 @@ on:
       tag:
         description: Published tag to download and verify on both native platforms
         required: true
-        default: v2.0.0-rc.7
+        default: v2.0.0-rc.9
         type: string
 permissions:
   contents: read
@@ -20,15 +20,39 @@ jobs:
         include:
           - os: macos-15
             platform: macos-arm64
+            arch: arm64
+            pythonArch: arm64
+          - os: macos-15-intel
+            platform: macos-x64
+            arch: x64
+            pythonArch: x64
+          - os: macos-15
+            platform: macos-universal
+            arch: arm64
+            pythonArch: arm64
+          - os: macos-15-intel
+            platform: macos-universal
+            arch: x64
+            pythonArch: x64
           - os: windows-2025
             platform: windows-x64
+            arch: x64
+            pythonArch: x64
+          - os: windows-11-arm
+            platform: windows-arm64
+            arch: arm64
+            pythonArch: x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      KEXU_PLATFORM: ${{ matrix.platform }}
+      KEXU_VERIFY_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          architecture: ${{ matrix.pythonArch }}
       - name: Prepare verification dependencies
         shell: bash
         run: |
@@ -51,9 +75,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: published-${{ matrix.platform }}
+          name: published-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
-            outputs/published/macOS验收/
-            outputs/published/Windows功能验收/
-            outputs/published/Windows安装卸载验收.json
+            outputs/published/*-acceptance.json
+            outputs/published/*-flows/
           if-no-files-found: warn

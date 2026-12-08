@@ -23,6 +23,7 @@ if sys.argv[1]=='build':
     binary=app/'Contents/MacOS/kexu-native'
     subprocess.run(['lipo','-create',str(binary),str(source/'Contents/MacOS/kexu-native'),'-output',str(binary)+'.fat'],check=True)
     Path(str(binary)+'.fat').replace(binary);binary.chmod(0o755)
+  subprocess.run([sys.executable,'scripts/mac-deployment.py',str(app)],check=True)
   os.environ['KEXU_PLATFORM']='macos-universal'
   subprocess.run(['node','scripts/build-native-installers.mjs','mac',str(app)],check=True)
   spec=next(s for s in p.specs(config) if s['id']=='macos-universal')

@@ -28,6 +28,7 @@ if sys.platform == 'darwin':
         'CFBundleShortVersionString': release['fileVersion'].rsplit('.', 1)[0],
         'NSHighResolutionCapable': True, 'LSMinimumSystemVersion': '12.0',
     }))
+    run(sys.executable, 'scripts/mac-deployment.py', str(app))
     run('codesign', '--force', '--deep', '--sign', '-', str(app))
     run('node', 'scripts/build-native-installers.mjs', 'mac', str(app))
 elif sys.platform == 'win32':
