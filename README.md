@@ -15,15 +15,20 @@
 
 ## 下载与当前状态
 
-提供同一版本的 Windows x64 `.exe` 安装程序和 macOS Apple Silicon `.dmg`。安装包自带离线求解、Excel 与数据库服务，不需要用户安装 Python、Rust 或 Node.js。
+提供同一版本的五种完整离线安装包：
 
-当前提供预览版本。RC5 修复 Windows 启动和应用内保存时的文件占用问题；RC4 的 Windows 包有已确认的启动问题，请使用 RC5 或后续版本。新版本必须通过两平台原生运行器的最终安装包完整流程后才会发布，结果随版本附带。
+- macOS M 系列、Intel 和通用 `.dmg`。
+- Windows x64 和 ARM64 `.exe`。
 
-Windows 云端运行器使用 Windows Server 2025，不能代替不同 Windows 10/11 实体设备与 Excel/WPS 的人工兼容性验收。macOS 临时签名、未公证；Windows 未发行签名。
+安装包自带求解、Excel 与数据库服务，不需要另装 Python、Rust 或 Node.js。Mac 通用版为两种 CPU 各带完整引擎，无需 Rosetta；Windows ARM64 版需要 Windows 11，界面为原生 ARM64，引擎随包以 x64 兼容方式运行。
+
+各架构安装包在对应原生云主机运行完整流程，Mac 通用包还在两种 CPU 主机分别验证。安装文件、平台证明与 SHA-256 必须对应，所有配置平台齐全后才公开发布。Mac 打包额外扫描全部 Mach-O 部署版本，防止依赖要求高于声明的 macOS 12。
+
+Windows x64 云主机使用 Windows Server 2025，ARM64 使用 Windows 11 ARM；自动验收不能代替所有实体设备和 Excel/WPS 打印人工检查。macOS 临时签名、未公证；Windows 未发行签名。
 
 ## 代码结构
 
-- `native/`：Rust GPUI 原生工作台及双平台安装配置。
+- `native/`：Rust GPUI 原生工作台及多架构安装配置。
 - `backend/`：随包本地 Python 服务，负责 SQLite、Excel 和 OR-Tools CP-SAT，通过标准输入输出通信，不开放网络端口。
 - `scripts/`：构建、完整流程验收、安装与发布门禁。
 - `docs/`：设计、发布流程及历史资料。
@@ -43,4 +48,4 @@ node scripts/native.mjs test
 backend/.venv/bin/python scripts/test-release.py
 ```
 
-`native/release.json` 是版本与交付目录的唯一配置。推送 main 或 PR 运行后端及双平台检查；推送匹配版本标签会在双平台最终安装包全部通过后自动发布。详细步骤见[发布流程](docs/publishing.md)。官网独立部署，通过公开发布清单发现完整新版本，无需手工同步下载链接。
+`native/release.json` 是版本与交付目录的唯一配置。推送 main 或 PR 运行后端及各架构检查；推送匹配版本标签会在所有配置的最终安装包全部通过后自动发布。详细步骤见[发布流程](docs/publishing.md)。官网独立部署，通过公开发布清单发现完整新版本，无需手工同步下载链接。
