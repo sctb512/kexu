@@ -46,6 +46,33 @@ class ReleaseGates(unittest.TestCase):
         self.win['windowsHostApplicationE2E']=False; self.write()
         with self.assertRaises(ValueError): self.prepare()
         self.assertFalse(self.prepare(allow_preview=True)[2]['validation']['windowsHostApplicationE2E'])
+    def five_platforms(self):
+        specs=copy.deepcopy(publish.platforms.LEGACY)
+        specs.extend([
+            dict(id='macos-x64',family='macos',arch='x64',suffix='macOS-Intel.dmg',proof='intel.json'),
+            dict(id='macos-universal',family='macos',arch='universal',suffix='macOS-Universal.dmg',proof='universal.json'),
+            dict(id='windows-arm64',family='windows',arch='arm64',suffix='Windows-arm64-Setup.exe',proof='arm.json')])
+        self.config['platforms']=specs
+        (self.root/'native/release.json').write_text(json.dumps(self.config))
+        for spec in specs[2:]:
+            content=spec['id'].encode();name=spec['suffix'];(self.directory/name).write_bytes(content)
+            sha=hashlib.sha256(content).hexdigest()
+            proof=copy.deepcopy(self.mac if spec['family']=='macos' else self.win);proof['artifactSha256']=sha
+            if spec['arch']=='universal':proof['nativeArchitectures']=['arm64','x64']
+            (self.directory/spec['proof']).write_text(json.dumps(proof))
+            self.listing['files'].append(dict(platform=spec['id'],file=name,bytes=len(content),sha256=sha))
+        self.write()
+    def test_five_platform_release_includes_all_proofs(self):
+        self.five_platforms();manifest=self.prepare()[2]
+        self.assertEqual(manifest['schemaVersion'],2)
+        self.assertEqual(len(manifest['files']),5)
+        self.assertEqual(len({item['proof'] for item in manifest['files']}),5)
+    def test_primary_pair_cannot_hide_missing_new_architecture(self):
+        self.five_platforms();self.listing['files'].pop();self.write()
+        with self.assertRaises(ValueError):self.prepare()
+    def test_universal_requires_both_native_architectures(self):
+        self.five_platforms();file=self.directory/'universal.json';proof=json.loads(file.read_text());proof['nativeArchitectures']=['arm64'];file.write_text(json.dumps(proof))
+        with self.assertRaises(ValueError):self.prepare()
     def test_stable_cannot_bypass_windows_host(self):
         self.config['gitTag']='v2.0.0'; (self.root/'native/release.json').write_text(json.dumps(self.config))
         self.win['windowsHostApplicationE2E']=False; self.write()

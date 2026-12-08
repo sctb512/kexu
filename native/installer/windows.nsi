@@ -3,6 +3,9 @@ Unicode true
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
+!ifndef ARCH
+  !define ARCH "x64"
+!endif
 !ifndef PAYLOAD
   !error "PAYLOAD is required"
 !endif
@@ -51,10 +54,24 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "课序项目组"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 Function .onInit
+!if "${ARCH}" == "arm64"
+  ${IfNot} ${IsNativeARM64}
+    MessageBox MB_ICONSTOP "此安装包适用于 Windows 11 ARM64，请下载适合此电脑的版本。"
+    Abort
+  ${EndIf}
+  SetRegView 64
+  ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
+  IntCmpU $0 22000 arm_supported arm_unsupported arm_supported
+  arm_unsupported:
+    MessageBox MB_ICONSTOP "ARM64 版需要 Windows 11，以运行随包的 x64 排课引擎。"
+    Abort
+  arm_supported:
+!else
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "本安装程序需要 64 位 Windows。"
     Abort
   ${EndIf}
+!endif
   ${IfNot} ${AtLeastWin10}
     MessageBox MB_ICONSTOP "本安装程序需要 Windows 10 或更新版本。"
     Abort

@@ -1,9 +1,10 @@
 """Publish a verified pair of installers; expose the release only after every upload succeeds."""
-import argparse, hashlib, json, re, shutil, subprocess, sys, tempfile
+import argparse, hashlib, importlib.util, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
+loader=importlib.util.spec_from_file_location('platforms',ROOT/'scripts/release-platforms.py'); platforms=importlib.util.module_from_spec(loader);loader.loader.exec_module(platforms)
 
 def digest(file):
     with file.open('rb') as stream: return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -20,32 +21,31 @@ def prepare(repo, allow_preview=False, expected_tag=None, root=ROOT):
     listing = json.loads((directory / '交付清单.json').read_text(encoding='utf-8'))
     if listing['version'] != config['label']: raise ValueError('Stale release manifest')
     files = listing['files']
-    if len(files) != 2 or {f['platform'] for f in files} != {'windows-x64', 'macos-arm64'}:
-        raise ValueError('Both native platforms are required')
-    mac = json.loads((directory / 'macOS验收/验收结果.json').read_text(encoding='utf-8'))
-    win = json.loads((directory / 'Windows安装卸载验收.json').read_text(encoding='utf-8'))
-    if not mac.get('passed') or not all(win.get(k) for k in ('installPassed','uninstallPassed','installedServicePassed','installedIconPassed','schoolDataPreserved')):
-        raise ValueError('Installer acceptance is incomplete')
-    windows_e2e = win.get('windowsHostApplicationE2E') is True
-    if not windows_e2e and not (allow_preview and '-' in tag):
-        raise ValueError('Native Windows application acceptance is required; only an explicit preview may state this limitation')
+    specs=platforms.specs(config)
+    if len(files)!=len(specs) or {f['platform'] for f in files}!={p['id'] for p in specs}:
+        raise ValueError('All configured native platforms are required')
+    proofs={p['id']:platforms.read_proof(directory,p) for p in specs}
+    for p in specs:platforms.accepted(proofs[p['id']],p,allow_preview and '-' in tag)
+    mac=proofs['macos-arm64'];win=proofs['windows-x64']
+    windows_e2e=all(proofs[p['id']].get('windowsHostApplicationE2E') is True for p in specs if p['family']=='windows')
     for source in listing.get('sources', []):
         if digest(root / source['file']) != source['sha256']: raise ValueError('Source changed after acceptance: ' + source['file'])
     assets = []
     for item in files:
         file = directory / item['file']
         if file.parent != directory or file.name != item['file']: raise ValueError('Invalid asset path')
-        proof = mac if item['platform'] == 'macos-arm64' else win
+        spec=next(p for p in specs if p['id']==item['platform'])
+        proof=proofs[item['platform']]
         if not file.is_file() or file.stat().st_size != item['bytes'] or digest(file) != item['sha256'] or proof.get('artifactSha256') != item['sha256']:
             raise ValueError('Installer does not match its acceptance: ' + file.name)
-        suffix = 'Windows-x64-Setup.exe' if item['platform'] == 'windows-x64' else 'macOS-AppleSilicon.dmg'
+        suffix=spec['suffix']
         public_name = f"Kexu-{config['tag']}-{suffix}"
         if not public_name.isascii(): raise ValueError('Public release asset names must be ASCII')
-        assets.append({**item, 'file': public_name, 'url': f'https://github.com/{repo}/releases/download/{tag}/{public_name}'})
-    return directory, config, {'schemaVersion': 1, 'version': config['label'], 'tag': tag,
+        assets.append({**item, 'proof':platforms.public_proof(spec), 'minimumOS':spec.get('minimumOS',''), 'runtimeNote':spec.get('runtimeNote',''), 'file': public_name, 'url': f'https://github.com/{repo}/releases/download/{tag}/{public_name}'})
+    return directory, config, {'schemaVersion': 2 if config.get('platforms') else 1, 'version': config['label'], 'tag': tag,
         'prerelease': '-' in tag, 'repository': repo, 'files': assets,
         'validation': {'macOS': True, 'windowsInstaller': True, 'windowsHostApplicationE2E': windows_e2e},
-        'signing': listing['signing']}, mac, win
+        'requiredPlatforms':[p['id'] for p in specs], 'signing': listing['signing']}, mac, win
 
 def main():
     parser = argparse.ArgumentParser()
@@ -70,6 +70,9 @@ def main():
         (staged / 'SHA256SUMS').write_text(''.join(f"{f['sha256']}  {f['file']}\n" for f in manifest['files']), encoding='utf-8')
         (staged / 'macOS-acceptance.json').write_text(json.dumps({k: v for k, v in mac.items() if k not in ('output','large')}, ensure_ascii=False, indent=2), encoding='utf-8')
         (staged / 'Windows-acceptance.json').write_text(json.dumps(win, ensure_ascii=False, indent=2), encoding='utf-8')
+        for spec in platforms.specs(config):
+            proof=platforms.read_proof(directory,spec)
+            (staged/platforms.public_proof(spec)).write_text(json.dumps({k:v for k,v in proof.items() if k not in ('output','large')},ensure_ascii=False,indent=2),encoding='utf-8')
         root_notes = ROOT / f'docs/releases/{tag}.md'
         notes = staged / 'release-notes.md'
         body = root_notes.read_text(encoding='utf-8') if root_notes.is_file() else f"# 课序 {config['label']}\n\nWindows x64 与 macOS Apple Silicon 完整离线安装包。\n\n预览版本，macOS 临时签名、未公证；Windows 未发行签名。\n\n验收结果、下载信息及 SHA-256 随附件提供。\n"

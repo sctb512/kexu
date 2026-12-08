@@ -40,3 +40,14 @@ python3 scripts/publish-native-release.py --repo sctb512/kexu
 目前 macOS 为临时签名、未公证，Windows 未发行签名。未来正式发行需接入开发者证书和公证；不能把构建通过写成签名通过。
 
 Actions 发布使用该仓库短期 GITHUB_TOKEN 的 contents:write 权限；网站部署仅申请 pages:write 和 id-token:write。站点通过公共只读 API 发现新版本，因此无需配置长期跨仓库 Token。
+
+
+## RC8 起的五平台发布
+
+`native/release.json` 的 platforms 声明本次必须交付的全部架构，保留 Windows x64 和 macOS Apple Silicon 为最低基础要求。新增 macOS Intel、macOS Universal、Windows ARM64 后，发布门禁会检查五份文件各自的验收与 SHA，不能用原来的两份包代替。
+
+原生构建使用 macos-15、macos-15-intel、windows-2025、windows-11-arm。Windows ARM64 界面通过 aarch64-pc-windows-msvc 构建，服务因 OR-Tools 未发布 Windows ARM64 wheel，使用 x64 Python/PyInstaller 服务，在 Windows 11 兼容层运行并实测。
+
+通用 Mac 包用 lipo 合并两份界面，并保留 service-arm64 / service-x64 两套完整依赖。各架构启动时选择对应引擎。通用 DMG 必须在两台原生架构云主机各通过七个场景；其结果合并为 macos-universal-acceptance.json。
+
+完整安装文件及平台级证明使用公开 ASCII 名称；本地中文文件名从配置生成。旧公开版本不覆写。

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 const platformKey = process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux';
+const serviceArch = process.env.KEXU_SERVICE_ARCH || process.arch;
 const executable = process.platform === 'win32'
   ? path.resolve('backend/.venv/Scripts/pyinstaller.exe')
   : path.resolve('backend/.venv/bin/pyinstaller');
@@ -14,8 +15,8 @@ if (!existsSync(executable)) {
 const result = spawnSync(executable, [
   '--clean',
   '--noconfirm',
-  '--distpath', `backend/dist/${platformKey}-${process.arch}`,
-  '--workpath', `backend/build/${platformKey}-${process.arch}`,
+  '--distpath', `backend/dist/${platformKey}-${serviceArch}`,
+  '--workpath', `backend/build/${platformKey}-${serviceArch}`,
   'backend/kexu-service.spec',
 ], { stdio: 'inherit' });
 

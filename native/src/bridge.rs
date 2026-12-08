@@ -23,7 +23,12 @@ impl Bridge {
         std::fs::create_dir_all(data)?;
         let executable_path=std::env::current_exe()?;
         let parent=executable_path.parent().unwrap();
-        let bundled=if cfg!(windows){parent.join("service")}else{parent.join("../Resources/service")};
+        let bundled=if cfg!(windows){parent.join("service")}else{
+            let resources=parent.join("../Resources");
+            let arch=if cfg!(target_arch="aarch64"){ "arm64" }else{ "x64" };
+            let specific=resources.join(format!("service-{arch}"));
+            if specific.is_dir(){specific}else{resources.join("service")}
+        };
         let executable = if cfg!(windows) { bundled.join("kexu-service.exe") } else { bundled.join("kexu-service") };
         let mut command = if executable.exists() {
             Command::new(executable)

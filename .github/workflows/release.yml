@@ -41,16 +41,38 @@ jobs:
         include:
           - os: macos-15
             platform: macos-arm64
+            target: aarch64-apple-darwin
+            pythonArch: arm64
+            serviceArch: arm64
+          - os: macos-15-intel
+            platform: macos-x64
+            target: x86_64-apple-darwin
+            pythonArch: x64
+            serviceArch: x64
           - os: windows-2025
             platform: windows-x64
+            target: x86_64-pc-windows-msvc
+            pythonArch: x64
+            serviceArch: x64
+          - os: windows-11-arm
+            platform: windows-arm64
+            target: aarch64-pc-windows-msvc
+            pythonArch: x64
+            serviceArch: x64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      KEXU_PLATFORM: ${{ matrix.platform }}
+      KEXU_SERVICE_ARCH: ${{ matrix.serviceArch }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          architecture: ${{ matrix.pythonArch }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -61,7 +83,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/Cargo.lock') }}
+          key: native-${{ matrix.target }}-${{ hashFiles('native/Cargo.lock') }}
       - name: Prepare macOS Metal compiler
         if: runner.os == 'macOS'
         run: |
@@ -86,8 +108,8 @@ jobs:
           "$py" -m unittest discover backend/tests
       - name: Test and compile native UI
         run: |
-          cargo test --manifest-path native/Cargo.toml --locked --release
-          cargo build --manifest-path native/Cargo.toml --locked --release
+          cargo test --manifest-path native/Cargo.toml --locked --release --target ${{ matrix.target }}
+          cargo build --manifest-path native/Cargo.toml --locked --release --target ${{ matrix.target }}
       - name: Save compiled dependencies before installer checks
         if: steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -96,7 +118,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             native/target
-          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/Cargo.lock') }}
+          key: native-${{ matrix.target }}-${{ hashFiles('native/Cargo.lock') }}
       - name: Build offline service and installer
         shell: bash
         run: |
@@ -116,9 +138,71 @@ jobs:
           if-no-files-found: warn
           compression-level: 0
 
+  universal:
+    needs: native
+    runs-on: macos-15
+    env:
+      KEXU_PLATFORM: macos-universal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m venv backend/.venv
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kexu-macos-*
+          merge-multiple: true
+          path: outputs
+      - run: python scripts/ci-universal.py build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kexu-macos-universal
+          path: native/build/universal-artifact/
+          if-no-files-found: error
+          compression-level: 0
+
+  universal_verify:
+    needs: universal
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    env:
+      KEXU_PLATFORM: macos-universal
+      KEXU_VERIFY_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r backend/requirements-ci.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: kexu-macos-universal
+          path: outputs
+      - run: python scripts/ci-verify-installers.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kexu-universal-${{ matrix.arch }}-proof
+          path: |
+            outputs/**/*-acceptance.json
+            outputs/**/*-flows/**
+          if-no-files-found: warn
+          compression-level: 0
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: native
+    needs: universal_verify
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -132,6 +216,7 @@ jobs:
           pattern: kexu-*
           merge-multiple: true
           path: outputs
+      - run: python scripts/ci-universal.py proof
       - run: node scripts/finalize-native-delivery.mjs
       - name: Atomically publish both platforms
         env:

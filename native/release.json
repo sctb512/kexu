@@ -1,9 +1,62 @@
 {
-  "label": "2.0 RC7",
-  "gitTag": "v2.0.0-rc.7",
-  "tag": "2.0-RC7",
-  "fileVersion": "2.0.0.7",
-  "bundleVersion": "2.0.7",
-  "macSource": "native/dist/课序-RC7.app",
-  "delivery": "outputs/课序-2.0-RC7-双平台交付"
+  "label": "2.0 RC8",
+  "gitTag": "v2.0.0-rc.8",
+  "tag": "2.0-RC8",
+  "fileVersion": "2.0.0.8",
+  "bundleVersion": "2.0.8",
+  "macSource": "native/dist/课序-RC8.app",
+  "delivery": "outputs/课序-2.0-RC8-多平台交付",
+  "platforms": [
+    {
+      "id": "macos-arm64",
+      "family": "macos",
+      "arch": "arm64",
+      "serviceArch": "arm64",
+      "suffix": "macOS-AppleSilicon.dmg",
+      "proof": "macos-arm64-acceptance.json",
+      "minimumOS": "macOS 12",
+      "target": "aarch64-apple-darwin"
+    },
+    {
+      "id": "macos-x64",
+      "family": "macos",
+      "arch": "x64",
+      "serviceArch": "x64",
+      "suffix": "macOS-Intel.dmg",
+      "proof": "macos-x64-acceptance.json",
+      "minimumOS": "macOS 12",
+      "target": "x86_64-apple-darwin"
+    },
+    {
+      "id": "macos-universal",
+      "family": "macos",
+      "arch": "universal",
+      "serviceArch": "universal",
+      "suffix": "macOS-Universal.dmg",
+      "proof": "macos-universal-acceptance.json",
+      "minimumOS": "macOS 12",
+      "target": "universal"
+    },
+    {
+      "id": "windows-x64",
+      "family": "windows",
+      "arch": "x64",
+      "serviceArch": "x64",
+      "suffix": "Windows-x64-Setup.exe",
+      "proof": "windows-x64-acceptance.json",
+      "minimumOS": "Windows 10",
+      "target": "x86_64-pc-windows-msvc"
+    },
+    {
+      "id": "windows-arm64",
+      "family": "windows",
+      "arch": "arm64",
+      "serviceArch": "x64",
+      "suffix": "Windows-arm64-Setup.exe",
+      "proof": "windows-arm64-acceptance.json",
+      "minimumOS": "Windows 11 ARM64",
+      "target": "aarch64-pc-windows-msvc",
+      "runtimeNote": "ARM64 UI; bundled x64 solver runs under Windows 11 emulation"
+    }
+  ]
 }
