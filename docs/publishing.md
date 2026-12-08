@@ -42,7 +42,7 @@ python3 scripts/publish-native-release.py --repo sctb512/kexu
 Actions 发布使用该仓库短期 GITHUB_TOKEN 的 contents:write 权限；网站部署仅申请 pages:write 和 id-token:write。站点通过公共只读 API 发现新版本，因此无需配置长期跨仓库 Token。
 
 
-## RC9 起的五平台发布
+## RC10 起的五平台发布
 
 `native/release.json` 的 platforms 声明本次必须交付的全部架构，保留 Windows x64 和 macOS Apple Silicon 为最低基础要求。新增 macOS Intel、macOS Universal、Windows ARM64 后，发布门禁会检查五份文件各自的验收与 SHA，不能用原来的两份包代替。
 

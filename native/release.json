@@ -1,11 +1,11 @@
 {
-  "label": "2.0 RC9",
-  "gitTag": "v2.0.0-rc.9",
-  "tag": "2.0-RC9",
-  "fileVersion": "2.0.0.9",
-  "bundleVersion": "2.0.9",
-  "macSource": "native/dist/课序-RC9.app",
-  "delivery": "outputs/课序-2.0-RC9-多平台交付",
+  "label": "2.0 RC10",
+  "gitTag": "v2.0.0-rc.10",
+  "tag": "2.0-RC10",
+  "fileVersion": "2.0.0.10",
+  "bundleVersion": "2.0.10",
+  "macSource": "native/dist/课序-RC10.app",
+  "delivery": "outputs/课序-2.0-RC10-多平台交付",
   "platforms": [
     {
       "id": "macos-arm64",

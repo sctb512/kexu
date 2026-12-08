@@ -1,5 +1,5 @@
 """Test release gates using small isolated fixtures, never real installer binaries."""
-import copy, hashlib, importlib.util, json, tempfile, unittest
+import copy, hashlib, importlib.util, json, plistlib, struct, tempfile, unittest
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('publish', Path(__file__).with_name('publish-native-release.py'))
@@ -77,5 +77,27 @@ class ReleaseGates(unittest.TestCase):
         self.config['gitTag']='v2.0.0'; (self.root/'native/release.json').write_text(json.dumps(self.config))
         self.win['windowsHostApplicationE2E']=False; self.write()
         with self.assertRaises(ValueError): self.prepare(allow_preview=True)
+
+class DeploymentTargets(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec=importlib.util.spec_from_file_location('deployment',Path(__file__).with_name('mac-deployment.py'));cls.module=importlib.util.module_from_spec(spec);spec.loader.exec_module(cls.module)
+    def thin(self,major,order='<',modern=True):
+        cmd=struct.pack(order+'IIIIII',0x32,24,1,major<<16,15<<16,0) if modern else struct.pack(order+'IIII',0x24,16,major<<16,15<<16)
+        return struct.pack(order+'IiiIIIII',0xfeedfacf,0x100000c,0,2,1,len(cmd),0,0)+cmd
+    def test_both_endiannesses_and_deployment_commands(self):
+        for order in ('<','>'):
+            for modern in (False,True):self.assertEqual(self.module.versions(self.thin(12,order,modern)),[(12,0,0)])
+    def test_every_fat_slice_is_inspected(self):
+        a,b=self.thin(11),self.thin(14);offset=48
+        fat=struct.pack('>II',0xcafebabe,2)+struct.pack('>iiIII',0x100000c,0,offset,len(a),0)+struct.pack('>iiIII',0x1000007,0,offset+len(a),len(b),0)+a+b
+        self.assertEqual(self.module.versions(fat),[(11,0,0),(14,0,0)])
+    def test_newer_dependency_is_blocked_by_bundle_requirement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            app=Path(temp);(app/'Contents').mkdir();(app/'Contents/Info.plist').write_bytes(plistlib.dumps({'LSMinimumSystemVersion':'12.0'}));(app/'Contents/service').write_bytes(self.thin(14))
+            with self.assertRaises(ValueError):self.module.inspect(app)
+            (app/'Contents/service').write_bytes(self.thin(11));self.assertTrue(self.module.inspect(app)['passed'])
+    def test_truncated_command_cannot_pass(self):
+        with self.assertRaises(ValueError):self.module.versions(self.thin(12)[:-1])
 
 if __name__ == '__main__': unittest.main()
